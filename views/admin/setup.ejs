@@ -1,0 +1,36 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1>Create your admin account</h1>
+  <p>This is a one-time setup. Whoever creates this account can manage the whole competition.</p>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert--error"><%= error %></div>
+<% } %>
+
+<div class="card" style="max-width:420px">
+  <form method="post" action="/admin/setup">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" value="<%= username %>" required minlength="3" autofocus>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required minlength="10">
+      <span class="hint">At least 10 characters.</span>
+    </div>
+
+    <div class="field">
+      <label for="confirm_password">Confirm password</label>
+      <input type="password" id="confirm_password" name="confirm_password" required minlength="10">
+    </div>
+
+    <button type="submit" class="btn btn--block">Create account</button>
+  </form>
+</div>
+
+<%- include('../partials/foot') %>

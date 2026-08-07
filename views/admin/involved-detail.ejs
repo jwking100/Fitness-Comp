@@ -1,0 +1,61 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1><%= signup.name %></h1>
+  <p><%= signup.email %> · <%= signup.phone %></p>
+</div>
+
+<p><a href="/admin/involved">&larr; Back to Getting Involved</a></p>
+
+<div class="card">
+  <h3>Activities</h3>
+  <p>
+    <% if (signup.activities.length === 0) { %>
+      <span class="muted">None selected</span>
+    <% } else { %>
+      <% signup.activities.forEach(function (a) { %><span class="badge badge--mute" style="margin-right:6px"><%= a.name %></span><% }); %>
+    <% } %>
+  </p>
+
+  <% if (signup.message) { %>
+    <h3>Message</h3>
+    <p class="prose"><%= signup.message %></p>
+  <% } %>
+</div>
+
+<div class="card" style="max-width:360px">
+  <h3>Status</h3>
+  <form method="post" action="/admin/involved/<%= signup.id %>/status">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <select name="status">
+        <option value="new" <%= signup.status === 'new' ? 'selected' : '' %>>New</option>
+        <option value="confirmed" <%= signup.status === 'confirmed' ? 'selected' : '' %>>Confirmed</option>
+        <option value="declined" <%= signup.status === 'declined' ? 'selected' : '' %>>Declined</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn--small">Update status</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Organiser notes</h3>
+  <form method="post" action="/admin/involved/<%= signup.id %>/notes">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <textarea name="notes" rows="4"><%= signup.notes %></textarea>
+    </div>
+    <button type="submit" class="btn btn--small">Save notes</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Danger zone</h3>
+  <form method="post" action="/admin/involved/<%= signup.id %>/delete"
+        data-confirm="Delete this sign-up?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button type="submit" class="btn btn--danger">Delete sign-up</button>
+  </form>
+</div>
+
+<%- include('../partials/foot') %>

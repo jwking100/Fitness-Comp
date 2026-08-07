@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= competitionName %></title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏋️</text></svg>">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/">
+      <%= competitionName %>
+      <span>Scoreboard</span>
+    </a>
+    <nav class="nav">
+      <a href="/" <%= currentPath === '/' ? 'aria-current="page"' : '' %>>Scoreboard</a>
+      <a href="/rules" <%= currentPath === '/rules' ? 'aria-current="page"' : '' %>>Rules</a>
+      <a href="/getting-involved" <%= currentPath.indexOf('/getting-involved') === 0 ? 'aria-current="page"' : '' %>>Getting Involved</a>
+      <% if (admin) { %>
+        <a href="/admin" <%= currentPath === '/' && false ? 'aria-current="page"' : '' %>>Admin</a>
+        <form method="post" action="/admin/logout" style="display:inline">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit">Sign out</button>
+        </form>
+      <% } else { %>
+        <a href="/admin">Organiser sign in</a>
+      <% } %>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="container">
+    <% if (typeof flash !== 'undefined' && flash) { %>
+      <div class="alert alert--<%= flash.type === 'error' ? 'error' : 'success' %>"><%= flash.message %></div>
+    <% } %>

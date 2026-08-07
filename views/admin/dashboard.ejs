@@ -1,0 +1,77 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <p>Signed in as <%= admin.username %>.</p>
+</div>
+
+<%- include('../partials/admin-nav') %>
+
+<div class="grid grid--stats" style="margin-bottom:24px">
+  <div class="stat"><div class="stat__value"><%= stats.participants %></div><div class="stat__label">Registered</div></div>
+  <div class="stat"><div class="stat__value"><%= stats.active %></div><div class="stat__label">Active</div></div>
+  <div class="stat"><div class="stat__value"><%= stats.scored %></div><div class="stat__label">Have a score</div></div>
+  <div class="stat"><div class="stat__value"><%= stats.complete %></div><div class="stat__label">All 3 lifts done</div></div>
+  <div class="stat"><div class="stat__value"><%= stats.pendingInvites %></div><div class="stat__label">Invites outstanding</div></div>
+</div>
+
+<% if (rows.length === 0) { %>
+  <div class="card empty-state">
+    <h2 style="margin-top:0">No participants yet</h2>
+    <p>Send an invitation to get your first competitor registered.</p>
+    <p><a class="btn" href="/admin/invitations">Send an invitation</a></p>
+  </div>
+<% } else { %>
+  <div class="card">
+    <h3>All participants</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Category</th>
+            <% lifts.forEach(function (lift) { %><th class="num"><%= lift.name %></th><% }); %>
+            <th class="num">Total</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.forEach(function (row) { %>
+            <tr>
+              <td><%= row.name %><% if (!row.active) { %> <span class="badge badge--mute">inactive</span><% } %></td>
+              <td><%= row.gender === 'male' ? 'Men' : 'Women' %></td>
+              <% row.lifts.forEach(function (entry) { %>
+                <td class="num"><%= entry.best === null ? '—' : formatWeight(entry.best) %></td>
+              <% }); %>
+              <td class="num total-cell"><%= row.hasScore ? formatWeight(row.total) : '—' %></td>
+              <td>
+                <% if (row.complete) { %><span class="badge badge--good">Complete</span>
+                <% } else if (row.hasScore) { %><span class="badge badge--warn">In progress</span>
+                <% } else { %><span class="badge badge--mute">Not started</span><% } %>
+              </td>
+              <td><a class="btn btn--small btn--secondary" href="/admin/participants/<%= row.id %>">Manage</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+<% categories.forEach(function (category) { %>
+  <div class="card">
+    <h3><%= category.label %> — top 3</h3>
+    <% if (category.ranked.length === 0) { %>
+      <p class="muted small">No scores recorded yet.</p>
+    <% } else { %>
+      <ol>
+        <% category.ranked.slice(0, 3).forEach(function (row) { %>
+          <li><%= row.name %> — <b><%= formatWeight(row.total) %></b> <%= unit %><%= row.tied ? ' (tied)' : '' %></li>
+        <% }); %>
+      </ol>
+    <% } %>
+  </div>
+<% }); %>
+
+<%- include('../partials/foot') %>

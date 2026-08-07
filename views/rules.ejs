@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <h1>Rules</h1>
+  <p>How the score is worked out.</p>
+</div>
+
+<div class="card">
+  <div class="prose"><%= settings.rules_text %></div>
+</div>
+
+<div class="card">
+  <h3>The lifts, in order</h3>
+  <ol>
+    <% lifts.forEach(function (lift) { %>
+      <li><%= lift.name %></li>
+    <% }); %>
+  </ol>
+  <p class="small muted">
+    Weights are recorded in <%= unit %>. Your total is the sum of the heaviest successful attempt
+    at each of the three lifts.
+  </p>
+</div>
+
+<%- include('partials/foot') %>

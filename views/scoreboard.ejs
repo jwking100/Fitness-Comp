@@ -1,0 +1,99 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <h1><%= competitionName %></h1>
+  <% if (settings.competition_tagline) { %>
+    <p><%= settings.competition_tagline %></p>
+  <% } %>
+</div>
+
+<% if (settings.scoreboard_note) { %>
+  <div class="alert alert--info"><%= settings.scoreboard_note %></div>
+<% } %>
+
+<% if (participantCount === 0) { %>
+  <div class="card empty-state">
+    <h2 style="margin-top:0">No results yet</h2>
+    <p>The scoreboard will fill up as soon as the first lifts are recorded.</p>
+    <p><a class="btn btn--secondary" href="/rules">Read the rules</a></p>
+  </div>
+<% } %>
+
+<% categories.forEach(function (category) { %>
+  <section class="category">
+    <div class="category__head">
+      <h2><%= category.label %></h2>
+      <span class="muted small">
+        <%= category.entrantCount %> <%= category.entrantCount === 1 ? 'entrant' : 'entrants' %><%
+          if (category.pendingCount > 0) { %> · <%= category.pendingCount %> yet to lift<% } %>
+      </span>
+    </div>
+
+    <div class="podium">
+      <% for (var i = 0; i < 3; i++) { %>
+        <% var row = category.podium[i]; %>
+        <% if (row) { %>
+          <div class="podium__slot podium__slot--<%= row.rank %>">
+            <div class="podium__rank">
+              <%= row.rank === 1 ? '1st' : row.rank === 2 ? '2nd' : row.rank === 3 ? '3rd' : row.rank + 'th' %><%
+                if (row.tied) { %> (tied)<% } %>
+            </div>
+            <div class="podium__name"><%= row.name %></div>
+            <div class="podium__total mono"><%= formatWeight(row.total) %> <small><%= unit %></small></div>
+            <div class="podium__lifts">
+              <% row.lifts.forEach(function (entry) { %>
+                <span>
+                  <%= entry.lift.name %>
+                  <b><%= entry.best === null ? '—' : formatWeight(entry.best) %></b>
+                </span>
+              <% }); %>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="podium__slot podium__empty">
+            <div class="podium__rank"><%= i === 0 ? '1st' : i === 1 ? '2nd' : '3rd' %></div>
+            <div class="small">Still up for grabs</div>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+
+    <% if (category.standings.length > 3) { %>
+      <div class="card" style="margin-top:20px">
+        <h3>Full standings — <%= category.label %></h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="rank-cell">#</th>
+                <th>Name</th>
+                <% lifts.forEach(function (lift) { %>
+                  <th class="num"><%= lift.name %></th>
+                <% }); %>
+                <th class="num">Total (<%= unit %>)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% category.standings.forEach(function (row) { %>
+                <tr>
+                  <td class="rank-cell"><%= row.rank %><%= row.tied ? '=' : '' %></td>
+                  <td><%= row.name %></td>
+                  <% row.lifts.forEach(function (entry) { %>
+                    <td class="num"><%= entry.best === null ? '—' : formatWeight(entry.best) %></td>
+                  <% }); %>
+                  <td class="num total-cell"><%= formatWeight(row.total) %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+  </section>
+<% }); %>
+
+<p class="small muted">
+  Scores update as the judges record them. This page is public — share it freely.
+</p>
+
+<%- include('partials/foot') %>

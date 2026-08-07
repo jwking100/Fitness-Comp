@@ -1,0 +1,72 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <h1>Getting Involved</h1>
+  <p><%= intro %></p>
+</div>
+
+<% if (!open) { %>
+  <div class="card empty-state">
+    <h2 style="margin-top:0">Sign-ups are closed</h2>
+    <p>Thanks for the interest — sign-ups for the day are not currently open.</p>
+  </div>
+<% } else { %>
+
+  <% if (Object.keys(errors).length > 0) { %>
+    <div class="alert alert--error">Please fix the highlighted fields below.</div>
+  <% } %>
+
+  <form method="post" action="/getting-involved" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <div class="card">
+      <h3>Your details</h3>
+      <div class="form-grid">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input type="text" id="name" name="name" value="<%= form.name %>" required
+                 aria-invalid="<%= errors.name ? 'true' : 'false' %>">
+          <% if (errors.name) { %><span class="error-text"><%= errors.name %></span><% } %>
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" value="<%= form.email %>" required
+                 aria-invalid="<%= errors.email ? 'true' : 'false' %>">
+          <% if (errors.email) { %><span class="error-text"><%= errors.email %></span><% } %>
+        </div>
+
+        <div class="field">
+          <label for="phone">Contact number</label>
+          <input type="tel" id="phone" name="phone" value="<%= form.phone %>" required
+                 aria-invalid="<%= errors.phone ? 'true' : 'false' %>">
+          <% if (errors.phone) { %><span class="error-text"><%= errors.phone %></span><% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>How would you like to get involved?</h3>
+      <p class="hint">Select one or more.</p>
+      <div class="radio-row">
+        <% activities.forEach(function (activity) { %>
+          <label class="radio-card">
+            <input type="checkbox" name="activities" value="<%= activity.id %>"
+                   <%= selected.indexOf(activity.id) !== -1 ? 'checked' : '' %>>
+            <%= activity.name %>
+          </label>
+        <% }); %>
+      </div>
+      <% if (errors.activities) { %><span class="error-text"><%= errors.activities %></span><% } %>
+
+      <div class="field" style="margin-top:16px">
+        <label for="message">Anything else we should know? <span class="hint">(optional)</span></label>
+        <textarea id="message" name="message" rows="3"><%= form.message %></textarea>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn--block">Sign me up</button>
+  </form>
+<% } %>
+
+<%- include('partials/foot') %>

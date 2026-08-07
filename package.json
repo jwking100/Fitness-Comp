@@ -1,0 +1,33 @@
+{
+  "name": "fitness-comp",
+  "version": "1.0.0",
+  "description": "Fitness competition manager: invitations, waiver registration, CrossFit Total scoring and a public scoreboard.",
+  "main": "src/server.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/**/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jwking100/Fitness-Comp.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/jwking100/Fitness-Comp/issues"
+  },
+  "homepage": "https://github.com/jwking100/Fitness-Comp#readme",
+  "dependencies": {
+    "@libsql/client": "^0.17.4",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "ejs": "^6.0.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "nodemailer": "^9.0.4"
+  }
+}

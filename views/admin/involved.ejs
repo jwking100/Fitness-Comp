@@ -1,0 +1,60 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1>Getting Involved</h1>
+  <p>People signed up to help or take part outside the competition itself.</p>
+</div>
+
+<%- include('../partials/admin-nav') %>
+
+<div class="grid grid--3" style="margin-bottom:24px">
+  <% counts.forEach(function (a) { %>
+    <div class="stat"><div class="stat__value"><%= a.count %></div><div class="stat__label"><%= a.name %></div></div>
+  <% }); %>
+</div>
+
+<div class="btn-row" style="margin-bottom:20px">
+  <a class="btn btn--secondary" href="/admin/involved/export.csv">Export CSV</a>
+</div>
+
+<% if (signups.length === 0) { %>
+  <div class="card empty-state">
+    <h2 style="margin-top:0">No sign-ups yet</h2>
+    <p>Share the <a href="/getting-involved">Getting Involved</a> page to start collecting them.</p>
+  </div>
+<% } else { %>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Contact</th>
+            <th>Activities</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% signups.forEach(function (s) { %>
+            <tr>
+              <td><%= s.name %></td>
+              <td class="small"><%= s.email %><br><%= s.phone %></td>
+              <td class="small"><%= s.activities.map(function (a) { return a.name; }).join(', ') %></td>
+              <td>
+                <% if (s.status === 'confirmed') { %><span class="badge badge--good">Confirmed</span>
+                <% } else if (s.status === 'declined') { %><span class="badge badge--mute">Declined</span>
+                <% } else { %><span class="badge badge--warn">New</span><% } %>
+              </td>
+              <td class="small muted"><%= s.created_at %></td>
+              <td><a class="btn btn--small btn--secondary" href="/admin/involved/<%= s.id %>">View</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% } %>
+
+<%- include('../partials/foot') %>

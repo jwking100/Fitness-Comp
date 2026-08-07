@@ -45,26 +45,36 @@ Railway, Render and Fly.io all work with no code changes.
 Vercel's serverless functions have no persistent disk, so the app instead talks to a
 [Turso](https://turso.tech) database (SQLite-compatible, same driver, so nothing else changes).
 
-1. **Create a Turso database** (free tier is plenty for a competition):
+1. **Import this repo into Vercel** ([vercel.com/new](https://vercel.com/new)). Framework preset
+   "Other"; no build command or output directory is needed — `vercel.json` routes every request
+   to `api/index.js`, which wraps the same Express app used locally.
+2. **Add the Turso database.** In the project, go to **Storage → Browse Marketplace → Turso** and
+   create a database connected to this project. Vercel injects `TURSO_DATABASE_URL` and
+   `TURSO_AUTH_TOKEN` for you — no Turso account or CLI needed, and billing stays with Vercel.
+   (If you would rather run the CLI: `turso db create fitness-comp`, then
+   `turso db show fitness-comp --url` and `turso db tokens create fitness-comp`, and set the two
+   variables by hand.)
+3. **Add `SESSION_SECRET`** under **Settings → Environment Variables** — a long random string:
    ```bash
-   turso db create fitness-comp
-   turso db show fitness-comp --url        # -> TURSO_DATABASE_URL
-   turso db tokens create fitness-comp     # -> TURSO_AUTH_TOKEN
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-2. **Deploy this repo to Vercel** (import it in the Vercel dashboard, or `vercel deploy`). No
-   build command or output directory is needed — `vercel.json` routes every request to
-   `api/index.js`, which wraps the same Express app used locally.
-3. **Set environment variables** in the Vercel project settings:
-   - `SESSION_SECRET` — a long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
-   - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` — from step 1
-   - `BASE_URL` — your Vercel URL, e.g. `https://your-app.vercel.app` (used to build invitation links)
-   - Optionally `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` to send invitation emails
-     automatically, and `ADMIN_USERNAME` / `ADMIN_PASSWORD` to seed the first admin account
-4. Redeploy (or trigger a deploy) so the new environment variables take effect, then visit
-   `/admin/setup` once if you didn't set `ADMIN_USERNAME`/`ADMIN_PASSWORD`.
+   Optionally also `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` to send invitation
+   emails automatically, and `ADMIN_USERNAME` / `ADMIN_PASSWORD` to seed the first admin account.
+4. **Check the environment scope.** Vercel scopes each variable to Production, Preview and
+   Development separately. Tick every environment you intend to open, or a preview deployment
+   will start up with nothing set.
+5. **Redeploy.** Environment variables only apply to deployments created after they were added —
+   an existing deployment will not pick them up. Then visit `/admin/setup` to create your
+   organiser account (unless you seeded one via `ADMIN_USERNAME`/`ADMIN_PASSWORD`).
 
-Cookies are automatically marked `Secure` and the app trusts Vercel's proxy headers when
-`process.env.VERCEL` is set — no extra config needed for that part.
+`BASE_URL` is optional on Vercel: the app derives its public origin from the URL Vercel provides,
+so invitation links are correct without configuration. Set `BASE_URL` only for a custom domain.
+Cookies are automatically marked `Secure` and Vercel's proxy headers are trusted when
+`process.env.VERCEL` is set.
+
+**If something is misconfigured**, `/__status` reports which variables the running function can
+actually see (booleans only, never values) and any startup error, and a failed start returns a
+readable message naming the cause rather than an opaque platform error page.
 
 ## Sending invitations
 

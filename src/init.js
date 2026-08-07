@@ -42,9 +42,24 @@ function resolveSessionSecret(env = process.env) {
   return crypto.randomBytes(32).toString('hex');
 }
 
+/**
+ * The public origin, used to build invitation links.
+ *
+ * Vercel already tells the app where it is deployed, so BASE_URL only needs
+ * setting for a custom domain. The stable project domain is preferred over the
+ * per-deployment URL, because the latter changes with every deploy and would
+ * leave already-sent invitation links pointing at a stale deployment.
+ */
+function resolveBaseUrl(env = process.env) {
+  if (env.BASE_URL) return env.BASE_URL.replace(/\/+$/, '');
+  const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
+  if (vercelHost) return `https://${vercelHost}`.replace(/\/+$/, '');
+  return `http://localhost:${env.PORT || 3000}`;
+}
+
 /** Builds a fully-migrated, ready-to-serve app. Safe to call once per process. */
 async function buildApp(env = process.env) {
-  const baseUrl = (env.BASE_URL || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
+  const baseUrl = resolveBaseUrl(env);
   const db = openDatabase(resolveDbConfig(env));
   await migrate(db);
 
@@ -64,4 +79,4 @@ async function buildApp(env = process.env) {
   return { app, db, mailer, baseUrl };
 }
 
-module.exports = { buildApp, resolveDbConfig };
+module.exports = { buildApp, resolveDbConfig, resolveBaseUrl };

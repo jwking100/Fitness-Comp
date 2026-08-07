@@ -1,0 +1,168 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1><%= participant.name %></h1>
+  <p><%= participant.email %> · <%= participant.phone %> · <%= participant.gender === 'male' ? 'Men' : 'Women' %></p>
+</div>
+
+<p><a href="/admin">&larr; Back to dashboard</a></p>
+
+<div class="total-banner">
+  <div>
+    <div class="small" style="color:#94a3b8">CrossFit Total</div>
+    <div class="total-banner__value"><%= participant.hasScore ? formatWeight(participant.total) : '—' %> <%= unit %></div>
+  </div>
+  <div class="small" style="color:#cbd5e1">
+    <%= participant.complete ? 'All three lifts complete' : `${participant.liftsCompleted} of ${participant.lifts.length} lifts complete` %>
+  </div>
+</div>
+
+<h2>Lifts</h2>
+<% participant.lifts.forEach(function (entry) { %>
+  <div class="lift-block">
+    <div class="lift-block__head">
+      <h3><%= entry.lift.name %></h3>
+      <div class="lift-block__best">
+        Best: <%= entry.best === null ? '—' : formatWeight(entry.best) %> <%= unit %>
+      </div>
+    </div>
+    <div class="lift-block__body">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Attempt</th><th class="num">Weight (<%= unit %>)</th><th>Result</th><th></th></tr>
+          </thead>
+          <tbody>
+            <% entry.slots.forEach(function (slot, i) { %>
+              <tr>
+                <td>Attempt <%= i + 1 %></td>
+                <td class="num"><%= slot ? formatWeight(slot.weight) : '—' %></td>
+                <td>
+                  <% if (slot) { %>
+                    <% if (slot.successful) { %><span class="badge badge--good">Made</span>
+                    <% } else { %><span class="badge badge--bad">Missed</span><% } %>
+                  <% } else { %>
+                    <span class="badge badge--mute">Not taken</span>
+                  <% } %>
+                </td>
+                <td>
+                  <% if (slot) { %>
+                    <form method="post" action="/admin/participants/<%= participant.id %>/attempts/delete"
+                          data-confirm="Remove attempt <%= i + 1 %> for <%= entry.lift.name %>? Any later attempts for this lift will be removed too.">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <input type="hidden" name="lift_id" value="<%= entry.lift.id %>">
+                      <input type="hidden" name="attempt_no" value="<%= i + 1 %>">
+                      <button type="submit" class="btn btn--small btn--secondary">Remove</button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post" action="/admin/participants/<%= participant.id %>/attempts" class="attempt-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="lift_id" value="<%= entry.lift.id %>">
+
+        <div class="field">
+          <label for="attempt_no_<%= entry.lift.id %>">Attempt #</label>
+          <select id="attempt_no_<%= entry.lift.id %>" name="attempt_no" required>
+            <% [1, 2, 3].forEach(function (n) { %>
+              <option value="<%= n %>" <%= (entry.attempts.length + 1) === n ? 'selected' : '' %>>Attempt <%= n %></option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="weight_<%= entry.lift.id %>">Weight</label>
+          <input type="number" id="weight_<%= entry.lift.id %>" name="weight" step="0.5" min="0.5" required>
+        </div>
+
+        <div class="field">
+          <label for="result_<%= entry.lift.id %>">Result</label>
+          <select id="result_<%= entry.lift.id %>" name="result" required>
+            <option value="success">Made lift</option>
+            <option value="fail">Missed lift</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn--small">Save attempt</button>
+      </form>
+    </div>
+  </div>
+<% }); %>
+
+<h2>Details</h2>
+<div class="card">
+  <form method="post" action="/admin/participants/<%= participant.id %>/details">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input type="text" id="name" name="name" value="<%= participant.name %>" required>
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input type="tel" id="phone" name="phone" value="<%= participant.phone %>" required>
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <div class="radio-row">
+          <label class="radio-card"><input type="radio" name="gender" value="male" <%= participant.gender === 'male' ? 'checked' : '' %>> Male</label>
+          <label class="radio-card"><input type="radio" name="gender" value="female" <%= participant.gender === 'female' ? 'checked' : '' %>> Female</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="emergency_contact_name">Emergency contact</label>
+        <input type="text" id="emergency_contact_name" name="emergency_contact_name" value="<%= participant.emergency_contact_name %>" required>
+      </div>
+      <div class="field">
+        <label for="emergency_contact_phone">Emergency contact phone</label>
+        <input type="tel" id="emergency_contact_phone" name="emergency_contact_phone" value="<%= participant.emergency_contact_phone %>" required>
+      </div>
+      <div class="field">
+        <label for="emergency_relationship">Relationship</label>
+        <input type="text" id="emergency_relationship" name="emergency_relationship" value="<%= participant.emergency_relationship %>">
+      </div>
+      <div class="field field--full">
+        <label for="notes">Organiser notes</label>
+        <textarea id="notes" name="notes" rows="3"><%= participant.notes %></textarea>
+      </div>
+      <div class="field">
+        <div class="check-row">
+          <input type="checkbox" id="active" name="active" value="1" <%= participant.active ? 'checked' : '' %>>
+          <label for="active">Active (shown on the public scoreboard)</label>
+        </div>
+      </div>
+    </div>
+    <button type="submit" class="btn">Save details</button>
+  </form>
+</div>
+
+<h2>Waiver</h2>
+<div class="card">
+  <div class="definition-list" style="margin-bottom:16px">
+    <div><dt>Signed</dt><dd><%= participant.waiver_signature %></dd></div>
+    <div><dt>Signed at</dt><dd><%= participant.waiver_signed_at %></dd></div>
+    <div><dt>IP address</dt><dd><%= participant.waiver_signed_ip || '—' %></dd></div>
+  </div>
+  <div class="waiver-box"><%= participant.waiver_text %></div>
+</div>
+
+<h2>Danger zone</h2>
+<div class="card">
+  <p class="small muted">Deleting a participant permanently removes their details and all recorded attempts.</p>
+  <form method="post" action="/admin/participants/<%= participant.id %>/delete"
+        data-confirm="This permanently deletes this participant and all their scores. Continue?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field" style="max-width:280px">
+      <label for="confirm">Type DELETE to confirm</label>
+      <input type="text" id="confirm" name="confirm" placeholder="DELETE">
+    </div>
+    <button type="submit" class="btn btn--danger">Delete participant</button>
+  </form>
+</div>
+
+<%- include('../partials/foot') %>

@@ -1,0 +1,97 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1>Invitations</h1>
+  <p>Invite people to register and sign the waiver. Each link is personal and expires after 30 days.</p>
+</div>
+
+<%- include('../partials/admin-nav') %>
+
+<% if (!mailerConfigured) { %>
+  <div class="alert alert--warn">
+    SMTP is not configured, so invitations won't be emailed automatically. After sending, copy the
+    link shown below and pass it on yourself.
+  </div>
+<% } %>
+
+<% if (lastLink) { %>
+  <div class="card">
+    <h3>Link for <%= lastLink.email %></h3>
+    <div class="link-box"><%= lastLink.link %></div>
+  </div>
+<% } %>
+
+<div class="card">
+  <h3>Send invitations</h3>
+  <form method="post" action="/admin/invitations">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="form-grid">
+      <div class="field field--full">
+        <label for="email">Email address(es)</label>
+        <textarea id="email" name="email" rows="2" placeholder="One per line, or comma-separated for a batch" required></textarea>
+      </div>
+      <div class="field">
+        <label for="name">Name <span class="hint">(only used when inviting one person)</span></label>
+        <input type="text" id="name" name="name">
+      </div>
+    </div>
+    <button type="submit" class="btn">Send invitation(s)</button>
+  </form>
+</div>
+
+<div class="card">
+  <h3>Sent invitations</h3>
+  <% if (invitations.length === 0) { %>
+    <p class="muted small">No invitations sent yet.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Email</th>
+            <th>Name</th>
+            <th>Status</th>
+            <th>Sent</th>
+            <th>Expires</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% invitations.forEach(function (inv) { %>
+            <tr>
+              <td><%= inv.email %></td>
+              <td><%= inv.participant_name || inv.name || '—' %></td>
+              <td>
+                <% if (inv.completed_at) { %><span class="badge badge--good">Registered</span>
+                <% } else if (inv.revoked_at) { %><span class="badge badge--mute">Cancelled</span>
+                <% } else if (inv.send_error) { %><span class="badge badge--warn">Not emailed</span>
+                <% } else if (inv.sent_at) { %><span class="badge badge--mute">Awaiting response</span>
+                <% } else { %><span class="badge badge--mute">Pending</span><% } %>
+              </td>
+              <td class="small muted"><%= inv.sent_at || '—' %></td>
+              <td class="small muted"><%= inv.expires_at %></td>
+              <td>
+                <% if (!inv.completed_at) { %>
+                  <div class="btn-row">
+                    <form method="post" action="/admin/invitations/<%= inv.id %>/resend">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn--small btn--secondary">Resend</button>
+                    </form>
+                    <% if (!inv.revoked_at) { %>
+                      <form method="post" action="/admin/invitations/<%= inv.id %>/revoke">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn--small btn--danger">Cancel</button>
+                      </form>
+                    <% } %>
+                  </div>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/foot') %>

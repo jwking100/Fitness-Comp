@@ -1,0 +1,31 @@
+<%- include('../partials/head') %>
+
+<div class="page-head">
+  <h1>Organiser sign in</h1>
+  <p>Sign in to manage participants, invitations and scores.</p>
+</div>
+
+<% if (error) { %>
+  <div class="alert alert--error"><%= error %></div>
+<% } %>
+
+<div class="card" style="max-width:380px">
+  <form method="post" action="/admin/login">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="next" value="<%= next %>">
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" value="<%= username %>" required autofocus>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" required>
+    </div>
+
+    <button type="submit" class="btn btn--block">Sign in</button>
+  </form>
+</div>
+
+<%- include('../partials/foot') %>

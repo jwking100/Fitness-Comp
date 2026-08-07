@@ -1,0 +1,107 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <h1>Competition Registration</h1>
+  <p>Complete your details and sign the waiver to take part in <%= competitionName %>.</p>
+</div>
+
+<% if (Object.keys(errors).length > 0) { %>
+  <div class="alert alert--error">Please fix the highlighted fields below.</div>
+<% } %>
+
+<form method="post" action="/register/<%= token %>" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <div class="card">
+    <h3>Your details</h3>
+    <div class="form-grid">
+      <div class="field">
+        <label for="name">Full name</label>
+        <input type="text" id="name" name="name" value="<%= form.name %>" required
+               aria-invalid="<%= errors.name ? 'true' : 'false' %>">
+        <% if (errors.name) { %><span class="error-text"><%= errors.name %></span><% } %>
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="<%= form.email %>" required
+               aria-invalid="<%= errors.email ? 'true' : 'false' %>">
+        <% if (errors.email) { %><span class="error-text"><%= errors.email %></span><% } %>
+      </div>
+
+      <div class="field">
+        <label for="phone">Telephone number</label>
+        <input type="tel" id="phone" name="phone" value="<%= form.phone || '' %>" required
+               aria-invalid="<%= errors.phone ? 'true' : 'false' %>">
+        <% if (errors.phone) { %><span class="error-text"><%= errors.phone %></span><% } %>
+      </div>
+
+      <div class="field">
+        <label>Category</label>
+        <div class="radio-row">
+          <label class="radio-card">
+            <input type="radio" name="gender" value="male" <%= form.gender === 'male' ? 'checked' : '' %> required>
+            Male
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="gender" value="female" <%= form.gender === 'female' ? 'checked' : '' %>>
+            Female
+          </label>
+        </div>
+        <% if (errors.gender) { %><span class="error-text"><%= errors.gender %></span><% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Emergency contact</h3>
+    <div class="form-grid">
+      <div class="field">
+        <label for="emergency_contact_name">Contact name</label>
+        <input type="text" id="emergency_contact_name" name="emergency_contact_name"
+               value="<%= form.emergency_contact_name || '' %>" required
+               aria-invalid="<%= errors.emergency_contact_name ? 'true' : 'false' %>">
+        <% if (errors.emergency_contact_name) { %><span class="error-text"><%= errors.emergency_contact_name %></span><% } %>
+      </div>
+
+      <div class="field">
+        <label for="emergency_contact_phone">Contact telephone number</label>
+        <input type="tel" id="emergency_contact_phone" name="emergency_contact_phone"
+               value="<%= form.emergency_contact_phone || '' %>" required
+               aria-invalid="<%= errors.emergency_contact_phone ? 'true' : 'false' %>">
+        <% if (errors.emergency_contact_phone) { %><span class="error-text"><%= errors.emergency_contact_phone %></span><% } %>
+      </div>
+
+      <div class="field field--full">
+        <label for="emergency_relationship">Relationship <span class="hint">(optional)</span></label>
+        <input type="text" id="emergency_relationship" name="emergency_relationship"
+               value="<%= form.emergency_relationship || '' %>" placeholder="e.g. Spouse, Parent, Friend">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Waiver</h3>
+    <div class="waiver-box"><%= waiverText %></div>
+
+    <div class="field" style="margin-top:16px">
+      <div class="check-row">
+        <input type="checkbox" id="agree" name="agree" value="1" <%= form.agree ? 'checked' : '' %> required>
+        <label for="agree">I have read and agree to the waiver above.</label>
+      </div>
+      <% if (errors.agree) { %><span class="error-text"><%= errors.agree %></span><% } %>
+    </div>
+
+    <div class="field">
+      <label for="waiver_signature">Type your full name to sign</label>
+      <input type="text" id="waiver_signature" name="waiver_signature"
+             value="<%= form.waiver_signature || '' %>" required
+             aria-invalid="<%= errors.waiver_signature ? 'true' : 'false' %>">
+      <% if (errors.waiver_signature) { %><span class="error-text"><%= errors.waiver_signature %></span><% } %>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn--block">Submit registration</button>
+</form>
+
+<%- include('partials/foot') %>

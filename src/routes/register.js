@@ -1,8 +1,8 @@
 'use strict';
 
 const express = require('express');
-const { getSetting } = require('../db');
-const { findByToken, markCompleted, isValidEmail } = require('../invitations');
+const { getSetting, toId } = require('../db');
+const { findByToken, isValidEmail } = require('../invitations');
 const { findParticipantByEmail } = require('../store');
 
 const router = express.Router();
@@ -53,9 +53,9 @@ function validate(form) {
   return errors;
 }
 
-router.get('/:token', (req, res) => {
+router.get('/:token', async (req, res) => {
   const { db } = req.app.locals;
-  const { invitation, reason } = findByToken(db, req.params.token);
+  const { invitation, reason } = await findByToken(db, req.params.token);
 
   if (reason) {
     return res.status(reason === 'completed' ? 200 : 410).render('register-closed', {
@@ -68,16 +68,16 @@ router.get('/:token', (req, res) => {
   res.render('register', {
     title: 'Registration',
     token: req.params.token,
-    waiverText: getSetting(db, 'waiver_text'),
-    rulesText: getSetting(db, 'rules_text'),
+    waiverText: await getSetting(db, 'waiver_text'),
+    rulesText: await getSetting(db, 'rules_text'),
     form: { name: invitation.name, email: invitation.email },
     errors: {},
   });
 });
 
-router.post('/:token', (req, res) => {
+router.post('/:token', async (req, res, next) => {
   const { db } = req.app.locals;
-  const { invitation, reason } = findByToken(db, req.params.token);
+  const { invitation, reason } = await findByToken(db, req.params.token);
 
   if (reason) {
     return res.status(reason === 'completed' ? 200 : 410).render('register-closed', {
@@ -101,56 +101,65 @@ router.post('/:token', (req, res) => {
 
   const errors = validate(form);
 
-  if (!errors.email && findParticipantByEmail(db, form.email)) {
+  if (!errors.email && (await findParticipantByEmail(db, form.email))) {
     errors.email = 'Someone is already registered with that email address.';
   }
 
-  const waiverText = getSetting(db, 'waiver_text');
+  const waiverText = await getSetting(db, 'waiver_text');
 
   if (Object.keys(errors).length > 0) {
     return res.status(400).render('register', {
       title: 'Registration',
       token: req.params.token,
       waiverText,
-      rulesText: getSetting(db, 'rules_text'),
+      rulesText: await getSetting(db, 'rules_text'),
       form,
       errors,
     });
   }
 
-  const insert = db.prepare(
-    `INSERT INTO participants
-       (name, email, phone, gender, emergency_contact_name, emergency_contact_phone,
-        emergency_relationship, waiver_signature, waiver_text, waiver_signed_at, waiver_signed_ip)
-     VALUES (@name, @email, @phone, @gender, @emergency_contact_name, @emergency_contact_phone,
-             @emergency_relationship, @waiver_signature, @waiver_text, datetime('now'), @ip)`
-  );
-
   let participantId;
+  const tx = await db.transaction('write');
   try {
-    const result = db.transaction(() => {
-      const info = insert.run({
-        ...form,
-        waiver_text: waiverText,
-        ip: clientIp(req),
-      });
-      markCompleted(db, invitation.id, Number(info.lastInsertRowid));
-      return Number(info.lastInsertRowid);
-    })();
-    participantId = result;
+    const info = await tx.execute({
+      sql: `INSERT INTO participants
+              (name, email, phone, gender, emergency_contact_name, emergency_contact_phone,
+               emergency_relationship, waiver_signature, waiver_text, waiver_signed_at, waiver_signed_ip)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`,
+      args: [
+        form.name,
+        form.email,
+        form.phone,
+        form.gender,
+        form.emergency_contact_name,
+        form.emergency_contact_phone,
+        form.emergency_relationship,
+        form.waiver_signature,
+        waiverText,
+        clientIp(req),
+      ],
+    });
+    participantId = toId(info.lastInsertRowid);
+    await tx.execute({
+      sql: "UPDATE invitations SET completed_at = datetime('now'), participant_id = ? WHERE id = ?",
+      args: [participantId, invitation.id],
+    });
+    await tx.commit();
   } catch (err) {
+    tx.close();
     if (String(err.message).includes('UNIQUE')) {
       return res.status(400).render('register', {
         title: 'Registration',
         token: req.params.token,
         waiverText,
-        rulesText: getSetting(db, 'rules_text'),
+        rulesText: await getSetting(db, 'rules_text'),
         form,
         errors: { email: 'Someone is already registered with that email address.' },
       });
     }
-    throw err;
+    return next(err);
   }
+  tx.close();
 
   res.render('register-done', {
     title: 'You are registered',

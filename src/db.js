@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const Database = require('better-sqlite3');
+const { createClient } = require('@libsql/client');
 
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
@@ -62,79 +62,105 @@ const DEFAULT_SETTINGS = {
 };
 
 /**
- * Opens the database, applies the schema and seeds the lifts and default settings.
- * @param {string} file path to the SQLite file, or ':memory:' for tests
+ * Opens the database. `config.url` is either a local file (`file:./data/db.sqlite`,
+ * the default for local dev) or a remote Turso database (`libsql://...`, with
+ * `config.authToken` set) for production/Vercel.
+ * @param {{url: string, authToken?: string}} config
  */
-function openDatabase(file) {
-  if (file !== ':memory:') {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+function openDatabase(config) {
+  const url = typeof config === 'string' ? config : config.url;
+  const authToken = typeof config === 'string' ? undefined : config.authToken;
+
+  if (url.startsWith('file:')) {
+    const filePath = url.slice('file:'.length);
+    if (filePath !== ':memory:') fs.mkdirSync(path.dirname(filePath), { recursive: true });
   }
 
-  const db = new Database(file);
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+  return createClient(authToken ? { url, authToken } : { url });
+}
 
-  const insertSetting = db.prepare(
-    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING'
-  );
+/** Applies the schema and seeds the lifts, activities and default settings. Safe to call every cold start. */
+async function migrate(db) {
+  await db.execute('PRAGMA foreign_keys = ON');
+  await db.executeMultiple(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-    insertSetting.run(key, value);
+    await db.execute({
+      sql: 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+      args: [key, value],
+    });
   }
 
-  const insertLift = db.prepare(
-    `INSERT INTO lifts (slug, name, position) VALUES (@slug, @name, @position)
-     ON CONFLICT(slug) DO UPDATE SET position = excluded.position`
-  );
-  for (const lift of LIFTS) insertLift.run(lift);
+  for (const lift of LIFTS) {
+    await db.execute({
+      sql: `INSERT INTO lifts (slug, name, position) VALUES (?, ?, ?)
+            ON CONFLICT(slug) DO UPDATE SET position = excluded.position`,
+      args: [lift.slug, lift.name, lift.position],
+    });
+  }
 
-  const insertActivity = db.prepare(
-    `INSERT INTO activities (slug, name, position) VALUES (@slug, @name, @position)
-     ON CONFLICT(slug) DO UPDATE SET position = excluded.position`
-  );
-  for (const activity of ACTIVITIES) insertActivity.run(activity);
-
-  return db;
+  for (const activity of ACTIVITIES) {
+    await db.execute({
+      sql: `INSERT INTO activities (slug, name, position) VALUES (?, ?, ?)
+            ON CONFLICT(slug) DO UPDATE SET position = excluded.position`,
+      args: [activity.slug, activity.name, activity.position],
+    });
+  }
 }
 
-function getLifts(db) {
-  return db.prepare('SELECT id, slug, name, position FROM lifts ORDER BY position, id').all();
+async function getLifts(db) {
+  const res = await db.execute('SELECT id, slug, name, position FROM lifts ORDER BY position, id');
+  return res.rows.map(toPlain);
 }
 
-function getActivities(db, { includeArchived = false } = {}) {
+async function getActivities(db, { includeArchived = false } = {}) {
   const where = includeArchived ? '' : 'WHERE archived = 0';
-  return db
-    .prepare(`SELECT id, slug, name, position, archived FROM activities ${where} ORDER BY position, id`)
-    .all();
+  const res = await db.execute(
+    `SELECT id, slug, name, position, archived FROM activities ${where} ORDER BY position, id`
+  );
+  return res.rows.map(toPlain);
 }
 
-function getSetting(db, key) {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
-  return row ? row.value : DEFAULT_SETTINGS[key] ?? '';
+async function getSetting(db, key) {
+  const res = await db.execute({ sql: 'SELECT value FROM settings WHERE key = ?', args: [key] });
+  return res.rows.length ? res.rows[0].value : DEFAULT_SETTINGS[key] ?? '';
 }
 
-function getSettings(db) {
+async function getSettings(db) {
   const settings = { ...DEFAULT_SETTINGS };
-  for (const row of db.prepare('SELECT key, value FROM settings').all()) {
-    settings[row.key] = row.value;
-  }
+  const res = await db.execute('SELECT key, value FROM settings');
+  for (const row of res.rows) settings[row.key] = row.value;
   return settings;
 }
 
-function setSetting(db, key, value) {
-  db.prepare(
-    `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
-  ).run(key, value);
+async function setSetting(db, key, value) {
+  await db.execute({
+    sql: `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    args: [key, value],
+  });
+}
+
+/** libsql rows are array-like with named getters; plain objects are easier to pass to views/JSON. */
+function toPlain(row) {
+  return { ...row };
+}
+
+/** libsql returns INTEGER columns as BigInt when they don't fit in a JS number; normalise ids to Number. */
+function toId(lastInsertRowid) {
+  return Number(lastInsertRowid);
 }
 
 module.exports = {
   openDatabase,
+  migrate,
   getLifts,
   getActivities,
   getSetting,
   getSettings,
   setSetting,
+  toPlain,
+  toId,
   LIFTS,
   ACTIVITIES,
   DEFAULT_SETTINGS,

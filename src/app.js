@@ -18,7 +18,7 @@ const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 /**
  * Builds the Express application.
  * @param {object} options
- * @param {import('better-sqlite3').Database} options.db
+ * @param {import('@libsql/client').Client} options.db
  * @param {object} options.mailer
  * @param {string} options.sessionSecret
  * @param {string} options.baseUrl used to build invitation links
@@ -77,11 +77,11 @@ function createApp({
     })
   );
 
-  app.use(csrf);
-
   // Everything a view might need: branding, the logged-in admin, flash messages.
-  app.use((req, res, next) => {
-    const settings = getSettings(db);
+  // Runs before csrf (and everything after) so that res.locals is populated even
+  // when csrf rejects a request and jumps straight to the error handler below.
+  app.use(async (req, res, next) => {
+    const settings = await getSettings(db);
     res.locals.settings = settings;
     res.locals.competitionName = settings.competition_name;
     res.locals.unit = settings.weight_unit;
@@ -101,6 +101,8 @@ function createApp({
     };
     next();
   });
+
+  app.use(csrf);
 
   app.use('/', publicRoutes);
   app.use('/register', registerRoutes);

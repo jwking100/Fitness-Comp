@@ -16,14 +16,14 @@ function parseActivityIds(raw) {
   return list.map((v) => Number(v)).filter((n) => Number.isInteger(n));
 }
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { db } = req.app.locals;
-  const open = getSetting(db, 'involvement_open') !== 'no';
+  const open = (await getSetting(db, 'involvement_open')) !== 'no';
 
   res.render('involved', {
     title: 'Getting Involved',
-    activities: getActivities(db),
-    intro: getSetting(db, 'involvement_intro'),
+    activities: await getActivities(db),
+    intro: await getSetting(db, 'involvement_intro'),
     open,
     form: { name: '', email: '', phone: '', message: '' },
     selected: [],
@@ -31,16 +31,16 @@ router.get('/', (req, res) => {
   });
 });
 
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { db } = req.app.locals;
-  const open = getSetting(db, 'involvement_open') !== 'no';
-  const activities = getActivities(db);
+  const open = (await getSetting(db, 'involvement_open')) !== 'no';
+  const activities = await getActivities(db);
 
   if (!open) {
     return res.status(410).render('involved', {
       title: 'Getting Involved',
       activities,
-      intro: getSetting(db, 'involvement_intro'),
+      intro: await getSetting(db, 'involvement_intro'),
       open,
       form: { name: '', email: '', phone: '', message: '' },
       selected: [],
@@ -62,7 +62,7 @@ router.post('/', (req, res) => {
     return res.status(400).render('involved', {
       title: 'Getting Involved',
       activities,
-      intro: getSetting(db, 'involvement_intro'),
+      intro: await getSetting(db, 'involvement_intro'),
       open,
       form,
       selected: activityIds,
@@ -70,7 +70,7 @@ router.post('/', (req, res) => {
     });
   }
 
-  volunteers.createSignup(db, { ...form, activityIds: chosen });
+  await volunteers.createSignup(db, { ...form, activityIds: chosen });
 
   res.render('involved-done', { title: 'Thanks for getting involved', name: form.name });
 });

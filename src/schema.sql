@@ -111,3 +111,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+-- Login throttle, keyed by IP+username. Kept in the database (rather than in
+-- memory) because a serverless deployment may run several instances that
+-- share no memory with each other.
+CREATE TABLE IF NOT EXISTS login_attempts (
+  throttle_key TEXT PRIMARY KEY,
+  count        INTEGER NOT NULL DEFAULT 1,
+  first_at     INTEGER NOT NULL
+);

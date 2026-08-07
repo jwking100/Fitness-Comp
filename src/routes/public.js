@@ -13,9 +13,9 @@ const CATEGORIES = [
 ];
 
 /** Builds the public board: podium plus full standings for each category. */
-function buildBoard(db) {
-  const lifts = getLifts(db);
-  const rows = allScorecards(db, { activeOnly: true });
+async function buildBoard(db) {
+  const lifts = await getLifts(db);
+  const rows = await allScorecards(db, { activeOnly: true });
 
   const categories = CATEGORIES.map(({ key, label }) => {
     const { ranked, pending } = standingsFor(rows, key);
@@ -32,16 +32,16 @@ function buildBoard(db) {
   return { lifts, categories, participantCount: rows.length };
 }
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { db } = req.app.locals;
-  const board = buildBoard(db);
+  const board = await buildBoard(db);
   res.render('scoreboard', { title: res.locals.competitionName, ...board });
 });
 
 /** Machine-readable version of the same board — handy for screens and overlays. */
-router.get('/scoreboard.json', (req, res) => {
+router.get('/scoreboard.json', async (req, res) => {
   const { db } = req.app.locals;
-  const { lifts, categories } = buildBoard(db);
+  const { lifts, categories } = await buildBoard(db);
 
   res.set('Cache-Control', 'public, max-age=15');
   res.json({
@@ -77,8 +77,8 @@ function toJson(row) {
   };
 }
 
-router.get('/rules', (req, res) => {
-  res.render('rules', { title: 'Rules', lifts: getLifts(req.app.locals.db) });
+router.get('/rules', async (req, res) => {
+  res.render('rules', { title: 'Rules', lifts: await getLifts(req.app.locals.db) });
 });
 
 router.get('/healthz', (req, res) => {

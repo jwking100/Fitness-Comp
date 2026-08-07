@@ -13,9 +13,9 @@ const router = express.Router();
 /* ------------------------------------------------------------------ setup */
 
 // Before any admin exists, every admin page funnels into first-run setup.
-router.use((req, res, next) => {
+router.use(async (req, res, next) => {
   const { db } = req.app.locals;
-  const needsSetup = auth.countAdmins(db) === 0;
+  const needsSetup = (await auth.countAdmins(db)) === 0;
   res.locals.needsSetup = needsSetup;
   if (needsSetup && !req.path.startsWith('/setup')) return res.redirect('/admin/setup');
   if (!needsSetup && req.path.startsWith('/setup')) return res.redirect('/admin/login');
@@ -26,7 +26,7 @@ router.get('/setup', (req, res) => {
   res.render('admin/setup', { title: 'Create your admin account', error: null, username: '' });
 });
 
-router.post('/setup', (req, res) => {
+router.post('/setup', async (req, res) => {
   const { db } = req.app.locals;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
@@ -37,17 +37,19 @@ router.post('/setup', (req, res) => {
 
   if (password !== confirm) return render('The two passwords do not match.');
 
+  let id;
   try {
-    const id = auth.createAdmin(db, username, password);
-    req.session.regenerate((err) => {
-      if (err) throw err;
-      req.session.adminId = Number(id);
-      req.session.adminUsername = username;
-      req.session.save(() => res.redirect('/admin'));
-    });
+    id = await auth.createAdmin(db, username, password);
   } catch (err) {
     return render(err.message);
   }
+
+  req.session.regenerate((err) => {
+    if (err) throw err;
+    req.session.adminId = Number(id);
+    req.session.adminUsername = username;
+    req.session.save(() => res.redirect('/admin'));
+  });
 });
 
 /* ------------------------------------------------------------------ login */
@@ -62,7 +64,7 @@ router.get('/login', (req, res) => {
   });
 });
 
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const { db } = req.app.locals;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
@@ -78,17 +80,17 @@ router.post('/login', (req, res) => {
       next: safeNext,
     });
 
-  if (auth.isLockedOut(req.ip, username)) {
+  if (await auth.isLockedOut(db, req.ip, username)) {
     return fail('Too many failed sign-in attempts. Please wait 15 minutes and try again.');
   }
 
-  const admin = auth.verifyAdmin(db, username, password);
+  const admin = await auth.verifyAdmin(db, username, password);
   if (!admin) {
-    auth.recordFailure(req.ip, username);
+    await auth.recordFailure(db, req.ip, username);
     return fail('Incorrect username or password.');
   }
 
-  auth.clearFailures(req.ip, username);
+  await auth.clearFailures(db, req.ip, username);
   req.session.regenerate((err) => {
     if (err) throw err;
     req.session.adminId = admin.id;
@@ -107,9 +109,9 @@ router.use(auth.requireAdmin);
 
 router.use('/involved', involvedRoutes);
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const { db } = req.app.locals;
-  const rows = store.allScorecards(db);
+  const rows = await store.allScorecards(db);
   const active = rows.filter((r) => r.active);
 
   const categories = [
@@ -117,15 +119,13 @@ router.get('/', (req, res) => {
     { key: 'female', label: 'Women', ...standingsFor(active, 'female') },
   ];
 
-  const pendingInvites = db
-    .prepare(
-      'SELECT COUNT(*) AS n FROM invitations WHERE completed_at IS NULL AND revoked_at IS NULL'
-    )
-    .get().n;
+  const pendingRes = await db.execute(
+    'SELECT COUNT(*) AS n FROM invitations WHERE completed_at IS NULL AND revoked_at IS NULL'
+  );
 
   res.render('admin/dashboard', {
     title: 'Dashboard',
-    lifts: getLifts(db),
+    lifts: await getLifts(db),
     rows,
     categories,
     stats: {
@@ -133,18 +133,18 @@ router.get('/', (req, res) => {
       active: active.length,
       scored: rows.filter((r) => r.hasScore).length,
       complete: rows.filter((r) => r.complete).length,
-      pendingInvites,
+      pendingInvites: pendingRes.rows[0].n,
     },
   });
 });
 
 /* ----------------------------------------------------------- invitations */
 
-router.get('/invitations', (req, res) => {
+router.get('/invitations', async (req, res) => {
   const { db, mailer, baseUrl } = req.app.locals;
   res.render('admin/invitations', {
     title: 'Invitations',
-    invitations: invitations.listInvitations(db),
+    invitations: await invitations.listInvitations(db),
     mailerConfigured: mailer.configured,
     baseUrl,
     lastLink: req.session.lastInviteLink || null,
@@ -170,11 +170,11 @@ router.post('/invitations', async (req, res, next) => {
   const results = [];
   try {
     for (const email of emails) {
-      if (store.findParticipantByEmail(db, email)) {
+      if (await store.findParticipantByEmail(db, email)) {
         results.push(`${email}: already registered — skipped.`);
         continue;
       }
-      const invite = invitations.createInvitation(db, { email, name: useName });
+      const invite = await invitations.createInvitation(db, { email, name: useName });
       const outcome = await invitations.sendInvitation(db, mailer, {
         invitationId: invite.id,
         token: invite.token,
@@ -199,7 +199,7 @@ router.post('/invitations', async (req, res, next) => {
 
 router.post('/invitations/:id/resend', async (req, res) => {
   const { db, mailer, baseUrl } = req.app.locals;
-  const invitation = invitations.getInvitation(db, req.params.id);
+  const invitation = await invitations.getInvitation(db, req.params.id);
   if (!invitation) {
     res.flash('error', 'Invitation not found.');
     return res.redirect('/admin/invitations');
@@ -209,7 +209,7 @@ router.post('/invitations/:id/resend', async (req, res) => {
     return res.redirect('/admin/invitations');
   }
 
-  const token = invitations.refreshToken(db, invitation.id);
+  const token = await invitations.refreshToken(db, invitation.id);
   const outcome = await invitations.sendInvitation(db, mailer, {
     invitationId: invitation.id,
     token,
@@ -225,18 +225,18 @@ router.post('/invitations/:id/resend', async (req, res) => {
   res.redirect('/admin/invitations');
 });
 
-router.post('/invitations/:id/revoke', (req, res) => {
+router.post('/invitations/:id/revoke', async (req, res) => {
   const { db } = req.app.locals;
-  invitations.revokeInvitation(db, req.params.id);
+  await invitations.revokeInvitation(db, req.params.id);
   res.flash('success', 'Invitation cancelled.');
   res.redirect('/admin/invitations');
 });
 
 /* ---------------------------------------------------------- participants */
 
-router.get('/participants/:id', (req, res) => {
+router.get('/participants/:id', async (req, res) => {
   const { db } = req.app.locals;
-  const participant = store.scorecardFor(db, req.params.id);
+  const participant = await store.scorecardFor(db, req.params.id);
   if (!participant) {
     res.flash('error', 'Participant not found.');
     return res.redirect('/admin');
@@ -244,16 +244,16 @@ router.get('/participants/:id', (req, res) => {
   res.render('admin/participant', { title: participant.name, participant });
 });
 
-router.post('/participants/:id/attempts', (req, res, next) => {
+router.post('/participants/:id/attempts', async (req, res, next) => {
   const { db } = req.app.locals;
-  const participant = store.getParticipant(db, req.params.id);
+  const participant = await store.getParticipant(db, req.params.id);
   if (!participant) {
     res.flash('error', 'Participant not found.');
     return res.redirect('/admin');
   }
 
   try {
-    store.saveAttempt(db, {
+    await store.saveAttempt(db, {
       participantId: participant.id,
       liftId: Number(req.body.lift_id),
       attemptNo: Number(req.body.attempt_no),
@@ -268,9 +268,9 @@ router.post('/participants/:id/attempts', (req, res, next) => {
   res.redirect(`/admin/participants/${participant.id}`);
 });
 
-router.post('/participants/:id/attempts/delete', (req, res) => {
+router.post('/participants/:id/attempts/delete', async (req, res) => {
   const { db } = req.app.locals;
-  store.deleteAttempt(db, {
+  await store.deleteAttempt(db, {
     participantId: Number(req.params.id),
     liftId: Number(req.body.lift_id),
     attemptNo: Number(req.body.attempt_no),
@@ -279,39 +279,40 @@ router.post('/participants/:id/attempts/delete', (req, res) => {
   res.redirect(`/admin/participants/${Number(req.params.id)}`);
 });
 
-router.post('/participants/:id/details', (req, res) => {
+router.post('/participants/:id/details', async (req, res) => {
   const { db } = req.app.locals;
-  const participant = store.getParticipant(db, req.params.id);
+  const participant = await store.getParticipant(db, req.params.id);
   if (!participant) {
     res.flash('error', 'Participant not found.');
     return res.redirect('/admin');
   }
 
   const gender = req.body.gender === 'female' ? 'female' : 'male';
-  db.prepare(
-    `UPDATE participants
-     SET name = ?, phone = ?, gender = ?, emergency_contact_name = ?,
-         emergency_contact_phone = ?, emergency_relationship = ?, notes = ?, active = ?
-     WHERE id = ?`
-  ).run(
-    String(req.body.name || participant.name).trim().slice(0, 120),
-    String(req.body.phone || '').trim().slice(0, 40),
-    gender,
-    String(req.body.emergency_contact_name || '').trim().slice(0, 120),
-    String(req.body.emergency_contact_phone || '').trim().slice(0, 40),
-    String(req.body.emergency_relationship || '').trim().slice(0, 60),
-    String(req.body.notes || '').trim().slice(0, 2000),
-    req.body.active ? 1 : 0,
-    participant.id
-  );
+  await db.execute({
+    sql: `UPDATE participants
+          SET name = ?, phone = ?, gender = ?, emergency_contact_name = ?,
+              emergency_contact_phone = ?, emergency_relationship = ?, notes = ?, active = ?
+          WHERE id = ?`,
+    args: [
+      String(req.body.name || participant.name).trim().slice(0, 120),
+      String(req.body.phone || '').trim().slice(0, 40),
+      gender,
+      String(req.body.emergency_contact_name || '').trim().slice(0, 120),
+      String(req.body.emergency_contact_phone || '').trim().slice(0, 40),
+      String(req.body.emergency_relationship || '').trim().slice(0, 60),
+      String(req.body.notes || '').trim().slice(0, 2000),
+      req.body.active ? 1 : 0,
+      participant.id,
+    ],
+  });
 
   res.flash('success', 'Details updated.');
   res.redirect(`/admin/participants/${participant.id}`);
 });
 
-router.post('/participants/:id/delete', (req, res) => {
+router.post('/participants/:id/delete', async (req, res) => {
   const { db } = req.app.locals;
-  const participant = store.getParticipant(db, req.params.id);
+  const participant = await store.getParticipant(db, req.params.id);
   if (!participant) return res.redirect('/admin');
 
   if (String(req.body.confirm || '').trim().toLowerCase() !== 'delete') {
@@ -319,17 +320,17 @@ router.post('/participants/:id/delete', (req, res) => {
     return res.redirect(`/admin/participants/${participant.id}`);
   }
 
-  db.prepare('DELETE FROM participants WHERE id = ?').run(participant.id);
+  await db.execute({ sql: 'DELETE FROM participants WHERE id = ?', args: [participant.id] });
   res.flash('success', `${participant.name} was deleted, along with their scores.`);
   res.redirect('/admin');
 });
 
 /* ---------------------------------------------------------------- export */
 
-router.get('/export.csv', (req, res) => {
+router.get('/export.csv', async (req, res) => {
   const { db } = req.app.locals;
-  const lifts = getLifts(db);
-  const rows = store.allScorecards(db);
+  const lifts = await getLifts(db);
+  const rows = await store.allScorecards(db);
 
   const header = [
     'Name',
@@ -387,11 +388,11 @@ function csvCell(value) {
 
 /* -------------------------------------------------------------- settings */
 
-router.get('/settings', (req, res) => {
+router.get('/settings', async (req, res) => {
   const { db, mailer, baseUrl } = req.app.locals;
   res.render('admin/settings', {
     title: 'Settings',
-    values: getSettings(db),
+    values: await getSettings(db),
     mailerConfigured: mailer.configured,
     mailFrom: mailer.from,
     baseUrl,
@@ -399,33 +400,39 @@ router.get('/settings', (req, res) => {
   });
 });
 
-router.post('/settings', (req, res) => {
+router.post('/settings', async (req, res) => {
   const { db } = req.app.locals;
   const unit = String(req.body.weight_unit || 'kg').trim().slice(0, 8) || 'kg';
 
-  setSetting(db, 'competition_name', String(req.body.competition_name || '').trim().slice(0, 120) || DEFAULT_SETTINGS.competition_name);
-  setSetting(db, 'competition_tagline', String(req.body.competition_tagline || '').trim().slice(0, 300));
-  setSetting(db, 'weight_unit', unit);
-  setSetting(db, 'rules_text', String(req.body.rules_text || '').slice(0, 8000));
-  setSetting(db, 'waiver_text', String(req.body.waiver_text || '').slice(0, 20000));
-  setSetting(db, 'scoreboard_note', String(req.body.scoreboard_note || '').trim().slice(0, 500));
+  await setSetting(
+    db,
+    'competition_name',
+    String(req.body.competition_name || '').trim().slice(0, 120) || DEFAULT_SETTINGS.competition_name
+  );
+  await setSetting(db, 'competition_tagline', String(req.body.competition_tagline || '').trim().slice(0, 300));
+  await setSetting(db, 'weight_unit', unit);
+  await setSetting(db, 'rules_text', String(req.body.rules_text || '').slice(0, 8000));
+  await setSetting(db, 'waiver_text', String(req.body.waiver_text || '').slice(0, 20000));
+  await setSetting(db, 'scoreboard_note', String(req.body.scoreboard_note || '').trim().slice(0, 500));
+  await setSetting(db, 'involvement_intro', String(req.body.involvement_intro || '').trim().slice(0, 500));
+  await setSetting(db, 'involvement_open', req.body.involvement_open === 'no' ? 'no' : 'yes');
 
   res.flash('success', 'Settings saved.');
   res.redirect('/admin/settings');
 });
 
-router.post('/account/password', (req, res, next) => {
+router.post('/account/password', async (req, res, next) => {
   const { db, mailer, baseUrl } = req.app.locals;
   try {
     if (String(req.body.new_password || '') !== String(req.body.confirm_password || '')) {
       throw new Error('The two new passwords do not match.');
     }
-    auth.changePassword(db, req.session.adminId, req.body.current_password, req.body.new_password);
+    await auth.changePassword(db, req.session.adminId, req.body.current_password, req.body.new_password);
   } catch (err) {
     if (err.message.includes('incorrect') || err.message.includes('password')) {
       return res.status(400).render('admin/settings', {
         title: 'Settings',
-        values: getSettings(db),
+        values: await getSettings(db),
         mailerConfigured: mailer.configured,
         mailFrom: mailer.from,
         baseUrl,

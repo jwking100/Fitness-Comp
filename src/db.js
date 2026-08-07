@@ -2,9 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { createClient } = require('@libsql/client');
-
-const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
+const { SCHEMA_SQL } = require('./schema');
 
 /** The three lifts of the CrossFit Total, in the order they are performed. */
 const LIFTS = [
@@ -61,28 +59,49 @@ const DEFAULT_SETTINGS = {
   involvement_open: 'yes',
 };
 
+/** A local SQLite database (dev/tests) rather than a remote libSQL server. */
+function isLocalUrl(url) {
+  return url.startsWith('file:') || url === ':memory:';
+}
+
 /**
  * Opens the database. `config.url` is either a local file (`file:./data/db.sqlite`,
  * the default for local dev) or a remote Turso database (`libsql://...`, with
  * `config.authToken` set) for production/Vercel.
- * @param {{url: string, authToken?: string}} config
+ *
+ * The client is required lazily, and which entry point we use matters: the
+ * default `@libsql/client` export eagerly loads a native `.node` binary for its
+ * local-file support — even when the target is a remote server that never needs
+ * it. Native binaries frequently fail to load inside a serverless bundle, which
+ * crashes the function on import. `@libsql/client/web` is pure JavaScript and
+ * speaks the same remote protocol, so it is the correct client anywhere the
+ * database is remote.
+ *
+ * @param {{url: string, authToken?: string}|string} config
  */
 function openDatabase(config) {
   const url = typeof config === 'string' ? config : config.url;
   const authToken = typeof config === 'string' ? undefined : config.authToken;
 
-  if (url.startsWith('file:')) {
-    const filePath = url.slice('file:'.length);
-    if (filePath !== ':memory:') fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  if (isLocalUrl(url)) {
+    if (url.startsWith('file:')) {
+      const filePath = url.slice('file:'.length);
+      if (filePath !== ':memory:') fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    }
+    // eslint-disable-next-line global-require
+    const { createClient } = require('@libsql/client');
+    return createClient({ url });
   }
 
+  // eslint-disable-next-line global-require
+  const { createClient } = require('@libsql/client/web');
   return createClient(authToken ? { url, authToken } : { url });
 }
 
 /** Applies the schema and seeds the lifts, activities and default settings. Safe to call every cold start. */
 async function migrate(db) {
   await db.execute('PRAGMA foreign_keys = ON');
-  await db.executeMultiple(fs.readFileSync(SCHEMA_PATH, 'utf8'));
+  await db.executeMultiple(SCHEMA_SQL);
 
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     await db.execute({

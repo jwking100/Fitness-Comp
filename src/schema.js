@@ -1,4 +1,17 @@
--- Fitness Competition Manager schema (CrossFit Total scoring)
+'use strict';
+
+/**
+ * The database schema, inlined as a string rather than read from a .sql file
+ * at runtime.
+ *
+ * Serverless bundlers (Vercel's included) trace `require` graphs statically, so
+ * a .js module is always bundled, while a data file loaded via
+ * fs.readFileSync(path.join(__dirname, ...)) is invisible to them and goes
+ * missing in the deployed function. Keeping the schema here means migrate()
+ * works identically locally and on a serverless host.
+ */
+
+const SCHEMA_SQL = `-- Fitness Competition Manager schema (CrossFit Total scoring)
 
 CREATE TABLE IF NOT EXISTS admins (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,3 +133,6 @@ CREATE TABLE IF NOT EXISTS login_attempts (
   count        INTEGER NOT NULL DEFAULT 1,
   first_at     INTEGER NOT NULL
 );
+`;
+
+module.exports = { SCHEMA_SQL };

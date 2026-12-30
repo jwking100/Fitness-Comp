@@ -20,7 +20,7 @@ buildApp()
       console.log(
         `  Email             : ${mailer.configured ? `SMTP via ${process.env.SMTP_HOST}` : 'not configured (copy invite links by hand)'}`
       );
-      console.log(`\n  If no admin exists yet, open ${baseUrl}/admin/setup to create one.`);
+      console.log(`\n  If no admin exists yet, set SETUP_TOKEN and open ${baseUrl}/admin/setup to create one.`);
       console.log('');
     });
 

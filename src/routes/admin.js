@@ -23,7 +23,12 @@ router.use(async (req, res, next) => {
 });
 
 router.get('/setup', (req, res) => {
-  res.render('admin/setup', { title: 'Create your admin account', error: null, username: '' });
+  res.render('admin/setup', {
+    title: 'Create your admin account',
+    error: null,
+    username: '',
+    setupOpen: auth.setupTokenConfigured(),
+  });
 });
 
 router.post('/setup', async (req, res) => {
@@ -33,8 +38,14 @@ router.post('/setup', async (req, res) => {
   const confirm = String(req.body.confirm_password || '');
 
   const render = (error) =>
-    res.status(400).render('admin/setup', { title: 'Create your admin account', error, username });
+    res.status(400).render('admin/setup', {
+      title: 'Create your admin account',
+      error,
+      username,
+      setupOpen: auth.setupTokenConfigured(),
+    });
 
+  if (!auth.verifySetupToken(req.body.setup_token)) return render('That setup token is not right.');
   if (password !== confirm) return render('The two passwords do not match.');
 
   let id;
@@ -68,9 +79,7 @@ router.post('/login', async (req, res) => {
   const { db } = req.app.locals;
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
-  const nextUrl = String(req.body.next || '/admin');
-  // Only ever redirect within this site.
-  const safeNext = nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : '/admin';
+  const safeNext = auth.safeRedirect(req.body.next || '/admin');
 
   const fail = (message) =>
     res.status(401).render('admin/login', {

@@ -22,7 +22,7 @@ module.exports = async (req, res) => {
 
   let app;
   try {
-    app = await appPromise;
+    ({ app } = await appPromise);
   } catch (err) {
     // The cause goes to the logs only: visitors shouldn't learn how this is set up.
     console.error('Startup failed:', err);

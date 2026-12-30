@@ -46,6 +46,7 @@ function createApp({
   app.locals.formatWeight = formatWeight;
 
   app.use((req, res, next) => {
+    res.set('Strict-Transport-Security', 'max-age=63072000');
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'same-origin');

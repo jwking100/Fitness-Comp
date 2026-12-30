@@ -79,6 +79,34 @@ async function createAdmin(db, username, password) {
   return toId(res.lastInsertRowid);
 }
 
+const MIN_SETUP_TOKEN_LENGTH = 16;
+
+/** Whether first-run setup is open at all: it needs a SETUP_TOKEN to check against. */
+function setupTokenConfigured(env = process.env) {
+  return String(env.SETUP_TOKEN || '').length >= MIN_SETUP_TOKEN_LENGTH;
+}
+
+/** Proves the person creating the first admin also controls the server's settings. */
+function verifySetupToken(supplied, env = process.env) {
+  if (!setupTokenConfigured(env)) return false;
+  const digest = (value) => crypto.createHash('sha256').update(String(value || '')).digest();
+  return crypto.timingSafeEqual(digest(supplied), digest(env.SETUP_TOKEN));
+}
+
+/** Returns `target` if it stays on this site, otherwise the dashboard. */
+function safeRedirect(target) {
+  const base = 'http://site.invalid';
+  try {
+    // Browsers read "/\host" as "//host", so compare what the URL parses to.
+    const url = new URL(String(target), base);
+    const local = url.pathname + url.search + url.hash;
+    if (url.origin === base && !local.startsWith('//')) return local;
+  } catch {
+    /* not a URL */
+  }
+  return '/admin';
+}
+
 async function verifyAdmin(db, username, password) {
   const res = await db.execute({
     sql: 'SELECT id, username, password_hash FROM admins WHERE username = ?',
@@ -141,6 +169,9 @@ function hashToken(token) {
 module.exports = {
   countAdmins,
   createAdmin,
+  setupTokenConfigured,
+  verifySetupToken,
+  safeRedirect,
   verifyAdmin,
   changePassword,
   seedAdminFromEnv,

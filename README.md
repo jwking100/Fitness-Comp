@@ -19,7 +19,7 @@ Everything under `/admin` is behind a username/password login. Everything else (
 
 ## Requirements
 
-- Node.js 20+
+- Node.js 20.19+
 - A database: either a local SQLite file (zero setup, for local dev or a traditional host) or a
   [Turso](https://turso.tech) database (for serverless hosts like Vercel — see below). Both are
   spoken by the same `@libsql/client` driver, so no code changes are needed to switch.
@@ -29,11 +29,12 @@ Everything under `/admin` is behind a username/password login. Everything else (
 ```bash
 npm install
 cp .env.example .env
-# edit .env — at minimum set SESSION_SECRET
+# edit .env — at minimum set SESSION_SECRET and SETUP_TOKEN
 npm start
 ```
 
-Then open `http://localhost:3000/admin/setup` once to create your organiser account (or set
+Then open `http://localhost:3000/admin/setup` once to create your organiser account. It asks for
+the `SETUP_TOKEN` you chose (at least 16 characters), so nobody else can get there first. (Or set
 `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env` to have it created automatically on first boot).
 
 This mode stores everything in a local SQLite file (`DATABASE_FILE`, default
@@ -59,7 +60,8 @@ Vercel's serverless functions have no persistent disk, so the app instead talks 
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
    Optionally also `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` to send invitation
-   emails automatically, and `ADMIN_USERNAME` / `ADMIN_PASSWORD` to seed the first admin account.
+   emails automatically. For the first admin account, add `SETUP_TOKEN` (at least 16 characters,
+   which `/admin/setup` asks for) or seed one with `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 4. **Check the environment scope.** Vercel scopes each variable to Production, Preview and
    Development separately. Tick every environment you intend to open, or a preview deployment
    will start up with nothing set.
@@ -72,9 +74,8 @@ so invitation links are correct without configuration. Set `BASE_URL` only for a
 Cookies are automatically marked `Secure` and Vercel's proxy headers are trusted when
 `process.env.VERCEL` is set.
 
-**If something is misconfigured**, `/__status` reports which variables the running function can
-actually see (booleans only, never values) and any startup error, and a failed start returns a
-readable message naming the cause rather than an opaque platform error page.
+**If something is misconfigured**, the site says it could not start and the cause, including any
+missing variable, is in the function's logs on Vercel.
 
 ## Sending invitations
 

@@ -9,13 +9,25 @@
   <div class="alert alert--error"><%= error %></div>
 <% } %>
 
+<% if (!setupOpen) { %>
+  <div class="card" style="max-width:420px">
+    <p>Setup is closed. Set <code>SETUP_TOKEN</code> to at least 16 characters in the server's
+    environment variables, restart or redeploy, then come back here.</p>
+  </div>
+<% } else { %>
 <div class="card" style="max-width:420px">
   <form method="post" action="/admin/setup">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
     <div class="field">
+      <label for="setup_token">Setup token</label>
+      <input type="password" id="setup_token" name="setup_token" required autocomplete="off" autofocus>
+      <span class="hint">The SETUP_TOKEN value from the server's environment variables.</span>
+    </div>
+
+    <div class="field">
       <label for="username">Username</label>
-      <input type="text" id="username" name="username" value="<%= username %>" required minlength="3" autofocus>
+      <input type="text" id="username" name="username" value="<%= username %>" required minlength="3">
     </div>
 
     <div class="field">
@@ -32,5 +44,6 @@
     <button type="submit" class="btn btn--block">Create account</button>
   </form>
 </div>
+<% } %>
 
 <%- include('../partials/foot') %>
